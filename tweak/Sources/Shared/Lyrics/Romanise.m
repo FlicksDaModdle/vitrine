@@ -7,11 +7,17 @@
 // ponytail: ICU transliterates rather than reads aloud: Arabic and Hebrew come out as their consonants
 // ("mrhba"), Thai in ISO 11940's spelling rather than the one signs use, and a line mixing Latin with
 // another script loses the Latin part's accents ("Café" as "Cafe"). A reading per language is the upgrade.
-#import "Core/SGCore.h"
 #import "Lyrics.h"
 #import <objc/runtime.h>
 
 NSNotificationName const SGLyricsRomanisedDidChangeNotification = @"spotifyglass.lyricsRomanisedDidChange";
+
+// The lock screen add-on (addons/haptics/SharedRomanise.m) builds this file without the sources' published
+// spellings (Shared/LyricsSources/PublishedRomanisation.m): there it has none. The tweak's own definition is strong
+// and stands over this one.
+__attribute__((weak)) NSString *SGLyricsPublishedRomanised(NSString *text) {
+    return nil;
+}
 
 typedef NS_ENUM(NSUInteger, SGScript) { SGScriptKana, SGScriptNotLatin, SGScriptHan };
 
@@ -98,15 +104,6 @@ NSString *SGLyricsRomanised(NSString *text, BOOL japanese) {
     return romanised.length ? romanised : nil;
 }
 
-NSString *SGLyricsShownLine(NSString *text) {
-    if (!text.length || !SGFlag(SGKeyLyricsRomanised, NO) || !SGFlag(SGKeyLyricsRomanisedReplace, NO)) return text;
-    return SGLyricsRomanised(text, NO) ?: text;
-}
-
-NSString *SGLyricsLineUnder(NSString *text) {
-    if (!text.length || !SGFlag(SGKeyLyricsRomanised, NO) || SGFlag(SGKeyLyricsRomanisedReplace, NO)) return nil;
-    return SGLyricsRomanised(text, NO);
-}
 
 static char kRomanisedLineKey;
 

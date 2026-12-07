@@ -13,7 +13,8 @@ TWEAK_NAME := VitrineAddon
 # The lock screen's lyrics draw their lines with Vitrine's own code (tweak/Sources/Shared/Lyrics), each file pulled in by
 # a one-line Shared*.m here so its object stays under this project's obj directory.
 VitrineAddon_FILES := HapticRelay.x LockCover.x MediaRemoteUICanvas.x LockClipView.m LockLyricsView.m \
-                      SharedKaraokeLines.m SharedKaraokeTiming.m SharedRomanise.m
+                      SharedKaraokeLines.m SharedKaraokeTiming.m SharedRomanise.m \
+                      SharedTamilReading.m SharedIndicReading.m
 VitrineAddon_CFLAGS := -fobjc-arc
 VitrineAddon_FRAMEWORKS := UIKit QuartzCore CoreHaptics AVFoundation CoreMedia
 VitrineAddon_LOGOS_DEFAULT_GENERATOR := internal
