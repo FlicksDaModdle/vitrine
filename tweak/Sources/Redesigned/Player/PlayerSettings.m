@@ -30,6 +30,7 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/Player/SGLastTrack.h"
+#import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
 
 // The card's height as a share of its width, kept between the two bounds.
@@ -43,8 +44,10 @@ static NSArray<NSString *> *backgroundNotes(void) {
         @"The cover, blurred and held still.",
         @"The cover's colors, drifting slowly.",
         @"The cover itself, blurred and slowly turning. It rests while a song is paused.",
-        @"The song's Canvas or the album's moving cover, else Fluid. The player's ⋯ menu switches between this, Fluid and Visualizer.",
+        @"The song's Canvas or the album's moving cover, else Fluid. The player's ⋯ menu switches between this, Fluid, Visualizer and Black.",
         @"The song's sound as gentle hills in the cover's colors, over Fluid held still. They settle while a song is paused.",
+        @"Plain black, with nothing moving.",
+        @"A picture from your photos, held still under a dark veil. Without one, the player is black.",
     ];
 }
 
@@ -191,8 +194,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         if (showcase.window && !showcase->_motion && SGRPlayerBackground() == SGRPlayerBackgroundAnimated) [showcase reloadBackgroundAnimated:YES];
     };
     void (^apply)(void) = ^{
-        self->_field.flows = kind == SGRPlayerBackgroundColours;
-        self->_field.fluid = kind >= SGRPlayerBackgroundFluid;
+        SGRPlayerFieldSetBackground(self->_field, kind);
         [self->_motion removeFromSuperview];
         self->_motion = kind == SGRPlayerBackgroundAnimated ? SGRPlayerMotionPreview(arrived) : nil;
         if (self->_motion) [self insertSubview:self->_motion aboveSubview:self->_field];
@@ -201,7 +203,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         if (self->_visualiser) [self insertSubview:self->_visualiser aboveSubview:self->_field];
         self->_field.motionHeld = SGPlayerState().isPaused || self->_motion != nil || self->_visualiser != nil;
     };
-    self.accessibilityValue = [SGRPlayerBackgroundNames()[(NSUInteger)kind] stringByAppendingString:@" background"];
+    self.accessibilityValue = [NSString stringWithFormat:SGL(@"%@ background"), SGL(SGRPlayerBackgroundNames()[(NSUInteger)kind])];
     if (animated && self.window) {
         // A crossfade, which Reduce Motion keeps: nothing moves.
         [UIView transitionWithView:self duration:SGRCrossfade options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowAnimatedContent
@@ -251,6 +253,14 @@ static NSArray<NSString *> *backgroundNotes(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    self.showcase = [[SGRPlayerShowcase alloc] initWithFrame:CGRectMake(0, 0, 320, kCardMinHeight)];
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSString *name in SGRPlayerBackgroundNames()) [names addObject:SGL(name)];
+    self.backgrounds = [[UISegmentedControl alloc] initWithItems:names];
+    self.backgrounds.selectedSegmentIndex = SGRPlayerBackground();
+    self.backgrounds.accessibilityLabel = SGL(@"Background");
+    self.backgrounds.apportionsSegmentWidthsByContent = YES;
+    [self.backgrounds addTarget:self action:@selector(backgroundPicked) forControlEvents:UIControlEventValueChanged];
     _header = [UIView new];
     [_header addSubview:self.showcase];
     [_header addSubview:self.backgrounds];
@@ -264,7 +274,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
 }
 
 - (void)showNote {
-    _note.text = backgroundNotes()[(NSUInteger)SGRPlayerBackground()];
+    _note.text = SGL(backgroundNotes()[(NSUInteger)SGRPlayerBackground()]);
     [self.view setNeedsLayout];
 }
 
@@ -287,7 +297,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
     measure.font = _note.font;
     measure.numberOfLines = 0;
     for (NSString *text in backgroundNotes()) {
-        measure.text = text;
+        measure.text = SGL(text);
         room = MAX(room, ceil([measure sizeThatFits:CGSizeMake(noteWidth, CGFLOAT_MAX)].height));
     }
     CGFloat noteHeight = ceil([_note sizeThatFits:CGSizeMake(noteWidth, CGFLOAT_MAX)].height);
@@ -333,12 +343,6 @@ SGModRow *SGRLyricsHideRow(void) {
 }
 
 UIViewController *SGRPlayerSettingsPage(NSArray *more) {
-    SGRPlayerShowcase *showcase = [[SGRPlayerShowcase alloc] initWithFrame:CGRectMake(0, 0, 320, kCardMinHeight)];
-    UISegmentedControl *backgrounds = [[UISegmentedControl alloc] initWithItems:SGRPlayerBackgroundNames()];
-    backgrounds.selectedSegmentIndex = SGRPlayerBackground();
-    backgrounds.accessibilityLabel = @"Background";
-    backgrounds.apportionsSegmentWidthsByContent = YES;
-
     SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData);
     lowData.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
     SGModRow *sources = SGMotionSourcesRow();
@@ -356,24 +360,38 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     ];
     for (SGModRow *row in fluid) row.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundFluid; };
 
+    SGModRow *choosePhoto = SGActionRow(@"Choose photo", @"Shown behind the whole player", ^{
+        SGRPlayerPickPhoto(^{ [[(SGRPlayerPage *)weakPage showcase] reloadBackgroundAnimated:YES]; });
+    });
+    choosePhoto.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundPhoto; };
+    SGModRow *remember = SGSwitchRow(@"Remember Speed & Pitch", @"Restore the last slider values when Spotify is relaunched", SGKeyRememberSpeedPitch);
+    remember.changed = ^(BOOL on) { SGPlayerRememberSpeedPitchChanged(on); };
+    remember.forceTile = YES;
+    SGModRow *litDevice = SGSwitchRow(@"Color the device button", @"On headphones, a speaker or another device", SGRKeyPlayerLitDevice);
+    litDevice.changed = ^(BOOL on) {
+        (void)on;
+        SGRPlayerRefreshConnect();
+    };
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:
-        SGSection(nil, @[sources, lowData]),
+        SGSection(nil, @[choosePhoto, sources, lowData]),
         SGNotedSection(nil, fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the "
                                    @"background still. Animated and Visualizer use these where they show Fluid."),
+        SGSection(nil, @[SGWithTile(remember, @"speedometer", UIColor.systemOrangeColor)]),
         SGNotedSection(@"Controls", @[SGSwitchRow(@"Volume", nil, SGRKeyPlayerVolume),
-                                      SGOptionRow(@"Follow the cover", nil, SGRKeyPlayerFollowsCover)],
+                                      SGOptionRow(@"Follow the cover", nil, SGRKeyPlayerFollowsCover),
+                                      litDevice,
+                                      SGOptionRow(@"Spotify's icons", @"Lyrics, device, queue and the AI DJ's button", SGRKeyPlayerSpotifyIcons)],
                        @"Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. "
-                       @"Follow the cover paints the like, shuffle, repeat, device and queue buttons, and the mini player's device and like, in the color of the song playing."),
+                       @"Follow the cover paints the like, shuffle, repeat, device and queue buttons, and the mini player's device and like, in the color of the song playing. "
+                       @"Color the device button lights it in the accent instead of keeping it with the rest of the row, as Spotify does. "
+                       @"Spotify's icons keeps Spotify's own glyphs in the row under the controls instead of the Music app's."),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
                        @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
     [sections addObjectsFromArray:more];
     // Fluid, Animated and Visualizer share the field (PlayerMotion.x reads the choice on every track, PlayerVisualiser.m
     // on the field's layout); Still and Colors are a field of another kind, made once a launch (PlayerField.x).
-    NSString *footer = @"Fluid, Animated and Visualizer change with the next song. Still, Colors and Hide on the player apply after you restart Spotify.";
+    NSString *footer = @"Fluid, Animated and Visualizer change with the next song. Still, Colors, Black, Photo, Hide on the player and Spotify's icons apply after you restart Spotify.";
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];
     weakPage = page;
-    page.showcase = showcase;
-    page.backgrounds = backgrounds;
-    [backgrounds addTarget:page action:@selector(backgroundPicked) forControlEvents:UIControlEventValueChanged];
     return page;
 }

@@ -21,6 +21,8 @@
 //   -toggleAt S    switches the pronunciation and the translation over S seconds in, as the menu would
 //   -translateIn S keeps copies of the lines S seconds in with every other one translated, as
 //                  Musixmatch's community translations come in after the lines on the phone
+//   -translateTo TAG the language translations are asked in, as a tag such as es (stubs.m)
+//   -foreign 0     the song counts as already in that language, so no translation is suggested (stubs.m)
 //   -gemini 1      a Gemini key is set, so the menu offers Translate with Gemini (stubs.m answers it)
 //   -geminiDelay S stubs.m's Gemini answers S seconds later instead of at once
 //   -onDevice 1    Translate on iPhone is offered (stubs.m answers it)
@@ -439,13 +441,13 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
     line.words.lastObject.end = line.words.lastObject.start + 3000;
     line.end = line.words.lastObject.end;
 #ifdef SGKeyLyricsRomanised
-    id style = ((id (*)(id, SEL, CGFloat, NSArray *, BOOL, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGRKaraokeStyle") alloc],
+    id style = ((id (*)(id, SEL, CGFloat, NSArray *, BOOL, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGKaraokeStyle") alloc],
         NSSelectorFromString(@"initWithSize:order:pronunciation:translation:romanised:"), 30, SGRLyricsTextOrder(), NO, NO, NO);
 #else
-    id style = ((id (*)(id, SEL, CGFloat, NSArray *, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGRKaraokeStyle") alloc],
+    id style = ((id (*)(id, SEL, CGFloat, NSArray *, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGKaraokeStyle") alloc],
         NSSelectorFromString(@"initWithSize:order:pronunciation:translation:"), 30, SGRLyricsTextOrder(), NO, NO);
 #endif
-    UIView *lineView = ((id (*)(id, SEL, id, CGFloat, id, id, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGRKaraokeLineView") alloc],
+    UIView *lineView = ((id (*)(id, SEL, id, CGFloat, id, id, BOOL, BOOL))objc_msgSend)([NSClassFromString(@"SGKaraokeLineView") alloc],
         NSSelectorFromString(@"initWithLine:width:style:under:blurred:sweepsEstimates:"), line, 300, style, nil, NO, NO);
     [karaoke.window addSubview:lineView];
     [lineView setValue:@YES forKey:@"active"];

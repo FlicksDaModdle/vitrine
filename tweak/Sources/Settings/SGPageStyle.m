@@ -80,7 +80,7 @@ UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weig
 // A gray note in a wrapper view, for the table header and footer.
 UIView *SGNote(NSString *text) {
     UILabel *label = [UILabel new];
-    label.text = text;
+    label.text = SGL(text);
     label.font = SGSubtitleFont();
     label.adjustsFontForContentSizeCategory = YES;
     label.textColor = SGGrey();
@@ -222,6 +222,10 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
 }
 
 UIView *SGSectionHeader(UITableView *table, NSString *title) {
+    return SGSectionHeaderAsIs(table, SGL(title));
+}
+
+UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
     label.text = title.uppercaseString;
     label.font = SGSubtitleFont();
@@ -310,6 +314,10 @@ UIViewController *SGTopController(void) {
     return top;
 }
 
+BOOL SGIsAlertController(UIViewController *controller) {
+    return [controller isKindOfClass:UIAlertController.class] || [controller conformsToProtocol:@protocol(SGAlertScreen)];
+}
+
 @interface SGPopoverStyle : NSObject <UIPopoverPresentationControllerDelegate>
 @end
 
@@ -354,4 +362,11 @@ void SGOpenURL(NSString *url) {
     dispatch_async(dispatch_get_main_queue(), ^{
         [UIApplication.sharedApplication openURL:target options:@{} completionHandler:nil];
     });
+}
+
+void SGOfferRestart(NSString *message) {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Restart Spotify") message:SGL(message) preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Later") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Restart now") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { SGRestartSpotify(); }]];
+    [SGTopController() presentViewController:alert animated:YES completion:nil];
 }

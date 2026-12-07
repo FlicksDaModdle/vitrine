@@ -1,4 +1,5 @@
 // The saved composition of the redesign's bar, as NSUserDefaults property lists, apart from the native look's.
+#import "Core/SGCore.h"
 #import "Navbar.h"
 #import "Shared/Navigation/Links.h"
 
@@ -8,6 +9,7 @@ NSString *const SGRNavbarURI = @"uri";
 NSString *const SGRNavbarIcon = @"icon";
 NSString *const SGRNavbarIconSet = @"iconSet";
 NSString *const SGRNavbarHidden = @"hidden";
+NSString *const SGRNavbarCustomTitle = @"customTitle";
 
 static NSString *const kNavbarLayout = @"spotifyglass.redesign.navbar.layout";
 static NSString *const kNavbarStock = @"spotifyglass.redesign.navbar.stock";
@@ -25,8 +27,23 @@ NSArray<NSDictionary *> *SGRNavbarLayout(void) {
     return listOfKind(kNavbarLayout, NSDictionary.class);
 }
 
+// Kept between calls because the bar asks on every layout pass; main thread only. A reset or import restarts Spotify.
+static NSArray<NSDictionary *> *ownedStock;
+
 void SGRSetNavbarLayout(NSArray<NSDictionary *> *layout) {
     [NSUserDefaults.standardUserDefaults setObject:layout ?: @[] forKey:kNavbarLayout];
+    ownedStock = nil;
+}
+
+NSArray<NSDictionary *> *SGRNavbarOwnedStock(void) {
+    if (!ownedStock) {
+        NSMutableArray<NSDictionary *> *owned = [NSMutableArray array];
+        for (NSDictionary *entry in SGRNavbarLayout()) {
+            if (!entry[SGRNavbarURI] && (entry[SGRNavbarCustomTitle] || entry[SGRNavbarIcon])) [owned addObject:entry];
+        }
+        ownedStock = owned;
+    }
+    return ownedStock;
 }
 
 // A tab of the mod's own leaves the bar's list with its entry; one of Spotify's is named by its identity. The bar's order
@@ -68,8 +85,28 @@ void SGRMigrateNavbarSplit(void) {
     [store removeObjectForKey:kNavbarSplitWas];
 }
 
+NSString *SGRNavbarShownTitle(NSDictionary *entry) {
+    // The capsule bar keeps Spotify's names, so a name left from the glass bar is not shown for it.
+    return (SGRLegacyTabBarOn() ? nil : entry[SGRNavbarCustomTitle]) ?: entry[SGRNavbarTitle];
+}
+
+NSDictionary *SGRNavbarStockEntry(NSString *ident) {
+    if (!SGEnabled(SGRKeyNavbar)) return nil;
+    for (NSDictionary *entry in SGRNavbarLayout()) if (!entry[SGRNavbarURI] && [entry[SGRNavbarID] isEqual:ident]) return entry;
+    return nil;
+}
+
 NSArray<NSDictionary *> *SGRNavbarSplit(void) {
     return listOfKind(kNavbarSplit, NSDictionary.class);
+}
+
+// Below iOS 26 the capsule bar has one round button for the split tab, so it shows the last one set apart. Only the
+// bar reads it this way: the Split tabs page reads and writes the whole list, so an edit below iOS 26 keeps the rest
+// for iOS 26.
+NSArray<NSDictionary *> *SGRNavbarSplitShown(void) {
+    NSArray<NSDictionary *> *split = SGRNavbarSplit();
+    if (split.count > 1 && SGRLegacyTabBarOn()) return @[split.lastObject];
+    return split;
 }
 
 void SGRSetNavbarSplit(NSArray<NSDictionary *> *split) {

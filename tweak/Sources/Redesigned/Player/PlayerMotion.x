@@ -151,6 +151,7 @@ static UIColor *footColor(CGImageRef poster) {
 @end
 
 @implementation SGRPlayerMotionView {
+    NSURL *_file;
     AVQueuePlayer *_player;
     AVPlayerLooper *_looper;
     UIView *_picture;   // the clip over its foot, faded in as one
@@ -159,6 +160,7 @@ static UIColor *footColor(CGImageRef poster) {
     CAGradientLayer *_clipMask, *_seamMask;
     CALayer *_foot;   // the color of the poster's last rows, from the seam down
     CAGradientLayer *_dim;   // black over the clip's top and from above the title down, as dark as the clip is bright
+    AVAssetImageGenerator *_generator;
     NSMutableData *_luminances;   // of the frames measured so far
     BOOL _lyricsUp;
     NSUInteger _blurTurn;   // counts the lyrics' turns, so a fade cut short leaves the filter to the turn after it
@@ -234,6 +236,10 @@ static UIBlurEffect *blurEffect(void) {
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    [_generator cancelAllCGImageGeneration];
+    [_looper disableLooping];
+    [_player pause];
+    _clip.player = nil;
 }
 
 - (void)setScreenHeight:(CGFloat)height {
@@ -270,6 +276,13 @@ static UIBlurEffect *blurEffect(void) {
 }
 
 - (void)playFile:(NSURL *)file poster:(UIImage *)poster {
+    if ([_file isEqual:file] && _still.contents == (__bridge id)poster.CGImage) {
+        [self updateMotion];
+        return;
+    }
+    _file = [file copy];
+    [_looper disableLooping];
+    [_player pause];
     _aspect = poster.size.height / poster.size.width;
     _foot.backgroundColor = footColor(poster.CGImage).CGColor;
     _still.contents = (__bridge id)poster.CGImage;
@@ -285,6 +298,7 @@ static UIBlurEffect *blurEffect(void) {
 
 // The poster now, so the clip comes in already dimmed, and two later frames as they are read.
 - (void)measure:(NSURL *)file poster:(UIImage *)poster {
+    [_generator cancelAllCGImageGeneration];
     _luminances = [NSMutableData data];
     addLuminances(poster.CGImage, _luminances);
     [CATransaction begin];
@@ -292,6 +306,7 @@ static UIBlurEffect *blurEffect(void) {
     [self updateDim];
     [CATransaction commit];
     AVAssetImageGenerator *generator = [AVAssetImageGenerator assetImageGeneratorWithAsset:[AVURLAsset assetWithURL:file]];
+    _generator = generator;
     generator.appliesPreferredTrackTransform = YES;
     generator.maximumSize = CGSizeMake(64, 64);
     __weak SGRPlayerMotionView *weakSelf = self;
@@ -537,9 +552,15 @@ BOOL SGRPlayerMotionShowing(void) {
 }
 
 static UIView *previewOf(NSURL *file, UIImage *poster) {
-    SGRPlayerMotionView *preview = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
+    static __weak SGRPlayerMotionView *sg_preview;
+    SGRPlayerMotionView *preview = sg_preview;
+    BOOL fresh = !preview;
+    if (fresh) {
+        preview = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
+        sg_preview = preview;
+    }
     [preview playFile:file poster:poster];
-    [preview appear:NO then:^{}];
+    if (fresh) [preview appear:NO then:^{}];
     return preview;
 }
 
@@ -695,25 +716,32 @@ static BOOL beginTrack(NSString *track) {
 
 #pragma mark - the ⋯ menu's switch (Shared/Player/SpeedPitch.h)
 
-// Fluid, Animated and the Visualizer share the field, so the menu moves between them without a restart. The
-// other backgrounds are a field of another kind, chosen on the Player page (PlayerSettings.m).
+// Fluid, Animated, the Visualizer and Black share the field, so the menu moves between them without a restart
+// when the player launched on one of them. The other backgrounds are a field of another kind, chosen on the
+// Player page (PlayerSettings.m).
 BOOL SGPlayerMenuOffersAnimatedArtwork(void) {
-    return sg_follower && SGRPlayerBackground() >= SGRPlayerBackgroundFluid;
+    SGRPlayerBackgroundKind kind = SGRPlayerBackground();
+    return sg_follower && kind >= SGRPlayerBackgroundFluid && kind <= SGRPlayerBackgroundBlack;
 }
 
 BOOL SGPlayerMenuAnimatedArtwork(void) {
     return SGRPlayerBackground() == SGRPlayerBackgroundAnimated;
 }
 
+void SGRPlayerMotionFollowBackground(void) {
+    // The playing track is let go, and looked up again when the background is Animated.
+    clear(YES);
+    [sg_follower restart];
+}
+
 void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
     if (!SGPlayerMenuOffersAnimatedArtwork() || on == SGPlayerMenuAnimatedArtwork()) return;
     SGSetInt(SGRKeyPlayerBackground, on ? SGRPlayerBackgroundAnimated : SGRPlayerBackgroundFluid);
     SGLog(@"redesign player: animated artwork switched %@ from the menu", on ? @"on" : @"off");
-    // The playing track is let go, and looked up again when switched on.
-    clear(YES);
-    [sg_follower restart];
-    // From the Visualizer, whose hills go.
+    SGRPlayerMotionFollowBackground();
+    // From the Visualizer, whose hills go, and from Black, whose field is Fluid again.
     SGRPlayerVisualiserUpdate();
+    SGRPlayerFieldApplyBackground();
 }
 
 %group SGRVideoSurfaces
@@ -753,8 +781,10 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    // Fluid, the Visualizer and Black launch with the follower idle (beginTrack wants Animated), so the menu
+    // can switch to Animated later. Still, Colors and Photo are a field of another kind: nothing to follow.
     SGRPlayerBackgroundKind background = SGRPlayerBackground();
-    if (background < SGRPlayerBackgroundFluid) return;
+    if (background < SGRPlayerBackgroundFluid || background > SGRPlayerBackgroundBlack) return;
     sg_videos = [NSHashTable weakObjectsHashTable];
     // Here rather than on the clip's view, which is gone while they hold it off: the track is walked again
     // as either changes. The power state is reported off the main thread, which must not wait for main

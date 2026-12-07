@@ -11,7 +11,7 @@
 //     HomeHeader.x     a large title where the filter pills were, the avatar at the trailing edge, no scrim
 //     HomeHeadings.x   the shelves' headings in the Music app's size, drawn over Spotify's
 //     HomeCards.x      the Encore button every card is: shortcut tiles (HomeTiles.m), continuous corners on the
-//                      shelf covers, the DJ card at the card radius without its talking transcript
+//                      shelf covers, the DJ card at the card radius without its Beta badge, what the DJ says kept
 //     HomeTiles.m      a shortcut tile's picture run across the tile, blurred behind its title
 //     HomeTopPicks.x   Top picks: the shelf nearest the top drawn large and moved above the shortcuts, each card
 //                      the cover over a footer in its color
@@ -46,12 +46,19 @@ NSArray<UIMenuElement *> *SGRHomeProfileMenuElements(UIView *face);
 // Home's title row has it; both laid out in `face`'s superview on every call, gone with Profile menu off.
 void SGRProfilePillAround(UIView *face);
 BOOL SGRHomeLook(void);
+// Legacy tab navigation invalidates a pending Home filter menu tap.
+void SGRHomeLegacyResetFilterSelection(void);
+// Whether the page around `view` shows the Following feed, which keeps every section (HomeSections.x).
+BOOL SGRHomeFollowingFeed(UIView *view);
 // Top picks (HomeTopPicks.x): the shelf nearest the top drawn large above the shortcuts. On until switched off.
 #define SGRKeyHomeTopPicks @"spotifyglass.redesign.home.topPicks"
 // The shelf Top picks draws, by its identity (SGRHomeShelfIdentity); unset, the first shelf.
 #define SGRKeyHomeTopPicksFrom @"spotifyglass.redesign.home.topPicksFrom"
 // The footer of a large card in its cover's color. On until switched off; off, the footer is the plain surface.
 #define SGRKeyHomeTopPicksColour @"spotifyglass.redesign.home.topPicksColour"
+// The page's color behind the title (HomeHeader.x) is the playing song's cover, whenever a track is in the player,
+// whichever shelves Home has. Needs the Home look (SGRHomeLook). Off until switched on; read at launch.
+#define SGRKeyHomePlayingColour @"spotifyglass.redesign.home.playingColor"
 // Top picks keeps Spotify's heading over its cards (drawn at the size of the other shelves' headings, HomeHeadings.x)
 // when set; unset, the heading and the band it takes go. Read at launch.
 #define SGRKeyHomeTopPicksHeading @"spotifyglass.redesign.home.topPicksHeading"
@@ -121,6 +128,11 @@ UIControl *SGRHomeTopPicksShowAll(NSString **title);
 // The page's color from the first large card's cover (HomeHeader.x draws it behind the title, fading to black);
 // nil for none.
 void SGRHomeSetPageTint(UIColor *color);
+// Legacy Friday Music filter only: derive its gradient from the banner asset, never tint the parent Home feed.
+void SGRHomeTintFridayBanner(UIView *banner, UIImage *image);
+// Legacy NMF: actual artwork and heading callbacks, coalesced to the next main turn.
+void SGRHomeFridayCardChanged(UIView *card, UIImage *image);
+void SGRHomeFridayHeadingChanged(UIView *heading);
 
 // FLEX builds only (HomePerf.x): a hook takes the time as it starts and hands it back as it ends; outside
 // a FLEX build Begin returns 0 and End does nothing.
@@ -143,3 +155,5 @@ typedef NS_ENUM(NSUInteger, SGRHomeProbe) {
 };
 CFTimeInterval SGRHomeProbeBegin(void);
 void SGRHomeProbeEnd(SGRHomeProbe probe, CFTimeInterval began);
+
+UIImageView *SGRHomeFridayBannerImageIn(UIView *root);

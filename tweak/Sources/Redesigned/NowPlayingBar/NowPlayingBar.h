@@ -22,11 +22,27 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void);
 // been styled or while it is out of a window (NowPlayingBar.x). The bar keeps its geometry while
 // Spotify hides it for the player's open and close.
 CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius);
+// Live glass pane owned by the real mini-card. Never reparent it during Spotify's interactive transition.
+UIView *SGRNowPlayingBarGlassPane(void);
 // The round artwork on that card in `host`'s coordinates; CGRectNull when none was found.
 CGRect SGRNowPlayingArtworkFrameIn(UIView *host);
 // Lays the bar out again at once, into the minimized tab bar's slot or back above the bar
 // (Navbar.h's SGRTabBarInlineSlot); TabBar.x calls it inside its own animation.
 void SGRNowPlayingBarFollowTabBar(void);
+// Restyle the real mini card after an interactive player open is cancelled.
+void SGRNowPlayingBarRestoreLegacyCard(void);
+// The player's morph keeps the real tab bar where it is and drops Spotify's tab bar stand-in (BarTransition.x).
+void SGRTabBarStandInDropped(UIView *standIn);
+// How far the bar stands below where Spotify puts it, in the minimized tab bar's row; 0 with the tab bar expanded. The
+// toast over the bar (Kit/SGRSnackbar.x) is moved by the same, which follows the bar from the call above.
+CGFloat SGRNowPlayingBarInlineShift(void);
+// That shift for a toast or tooltip at `frame` (in `window`), if it stands over the bar: its lowest edge is no more than
+// 24pt below where the bar's top would be unshifted (Spotify puts a toast 8pt above the bar). 0 for one laid out lower
+// (the toast a popup raises, at the bottom of the screen with no bar under it), which the shift would take off the screen.
+CGFloat SGRNowPlayingBarShiftOver(CGRect frame, UIWindow *window);
+void SGRSnackbarFollowNowPlayingBar(void);
+// The same for the tooltips over the bar (Kit/SGRTooltip.x).
+void SGRTooltipFollowNowPlayingBar(void);
 // TabBar.x brackets its animated minimize and expand with YES and NO. Meanwhile the bar's own relayout after the Jam
 // strip moves waits for the end, so it cannot snap the bar mid-spring.
 void SGRNowPlayingBarMoving(BOOL moving);

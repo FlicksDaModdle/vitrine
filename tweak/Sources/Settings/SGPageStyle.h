@@ -46,6 +46,8 @@ CGFloat SGSectionHeaderHeight(void);   // grows with the header's text
 extern const CGFloat SGSectionGap;   // above a section with no header, so its card does not touch the one before
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName);
 UIView *SGSectionHeader(UITableView *table, NSString *title);
+// SGSectionHeader for a title in the app language already (put together from SGL'd parts): not looked up again.
+UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title);
 UIView *SGSectionFooter(UITableView *table, NSString *text);
 CGFloat SGSectionFooterHeight(UITableView *table, NSString *text);
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier);
@@ -54,6 +56,18 @@ void SGOpenURL(NSString *url);
 extern NSString *const SGRepoURL;
 // The controller on top of the key window, through whatever is presented over it.
 UIViewController *SGTopController(void);
+// "Restart Spotify" with `message`, Later and Restart now: for a switch that only takes effect at launch and changes
+// enough of the app that it should not be left half in the old state.
+void SGOfferRestart(NSString *message);
+
+// A controller of the mod that stands in for a UIAlertController (Redesigned/Kit/SGRAlertScreen.h) adopts this,
+// so the places that wait for an alert to go (the tour, What's new, the update notice) and the ones that leave an
+// alert alone (the ⋯ menu's takeover) see it as one.
+@protocol SGAlertScreen <NSObject>
+@end
+// Whether `controller` is a system alert or action sheet, or the mod's stand-in for one.
+BOOL SGIsAlertController(UIViewController *controller);
+
 // `panel` as a dark popover from `from`, at its preferredContentSize, a popover on iPhone too. Picked from a
 // system menu, which is still going away, it waits for the menu.
 void SGPresentPopover(UIViewController *panel, UIView *from);

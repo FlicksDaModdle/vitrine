@@ -15,11 +15,14 @@
 //   x 48, 12pt chevron on the right. A pushed page (trees/settings notifications opened.txt) is a
 //   UITableView bg #121212: header with an 11pt gray description at (16, 24), 53pt cells with the
 #import "Core/SGCore.h"
+#import "Shared/Haptics/SGHapticRelay.h"
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Settings/SGModPage.h"
+#import "ModSearchPage.h"
 #import "Native/Home/Home.h"
 #import "Redesigned/Home/Home.h"
+#import "Redesigned/Library/Library.h"
 #import "Shared/AdBlock/AdBlock.h"
 #import "Shared/Flags/Flags.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
@@ -34,6 +37,8 @@
 #import "App/Onboarding/Onboarding.h"
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Artist/Artist.h"
+#import "Redesigned/Search/Search.h"
+#import "Redesigned/Navbar/Navbar.h"
 #import "Pages.h"
 
 static const CGFloat kRowHeight = 56;
@@ -41,7 +46,10 @@ static char kRowKey, kInsetKey;
 
 // Each part of Spotify on a tile of its own color, as Settings lists its own, so a row is found by its color.
 static SGModRow *pageRow(NSString *title, NSString *symbol, UIColor *color, UIViewController *(^page)(void)) {
-    return SGWithTile(SGPageRow(title, page), symbol, color);
+    SGModRow *row = SGWithTile(SGIndexedPageRow(title, page), symbol, color);
+    row.isNew = ^BOOL { return SGSettingsPageIsNew(title); };
+    row.opened = ^{ SGSettingsPageOpened(title); };
+    return row;
 }
 
 static UIViewController *modSettingsPage(void) {
@@ -61,6 +69,13 @@ static UIViewController *modSettingsPage(void) {
     BOOL (^redesigned)(void) = ^BOOL { return SGRedesignedUIStored(); };
     BOOL (^native)(void) = ^BOOL { return !SGRedesignedUIStored(); };
 
+    // A newer Vitrine Addon inside this Vitrine than the one installed: at the top, while it is so. Only the add-on's own
+    // answer from SpringBoard makes it so, so only a jailbroken phone with the add-on shows it (SGHapticRelay.h).
+    SGModRow *addonUpdate = SGWithTile(SGActionRow(@"Update Vitrine Addon", @"A newer add-on comes with this Vitrine", ^{ SGHapticAddonShareSoon(); }),
+                                       @"arrow.down.circle.fill", UIColor.systemBlueColor);
+    addonUpdate.visible = ^BOOL { return SGHapticAddonOutdated(); };
+    [sections addObject:SGSection(nil, @[addonUpdate])];
+
     // The tile colors are the system palette's, in dark mode except where SGColorRGB gives a lighter or deeper shade.
     [sections addObject:SGNotedSection(nil, @[
         SGRedesignedUIRow(),
@@ -77,8 +92,11 @@ static UIViewController *modSettingsPage(void) {
     home.visible = native;
     SGModRow *redesignedHome = pageRow(@"Home", @"house.fill", UIColor.systemBrownColor, ^UIViewController *{ return SGRHomeSettingsPage(); });
     redesignedHome.visible = redesigned;
+    SGModRow *redesignedLibrary = pageRow(@"Library", @"books.vertical.fill", UIColor.systemIndigoColor, ^UIViewController *{ return SGRLibrarySettingsPage(); });
+    redesignedLibrary.visible = redesigned;
     [sections addObject:SGSection(nil, @[
         redesignedHome,
+        redesignedLibrary,
         home,
         pageRow(@"Player", @"play.fill", UIColor.systemPinkColor, ^UIViewController *{ return SGPlayerSettingsPage(); }),
         pageRow(@"Lyrics", @"quote.bubble.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGLyricsSettingsPage(); }),
@@ -110,6 +128,8 @@ static UIViewController *modSettingsPage(void) {
 
     SGModRow *mod = pageRow(@"Mod", @"info.circle", SGColorRGB(0x7D7D81), ^UIViewController *{ return SGAboutPage(); });
     mod.value = ^NSString *{ return @(SG_VERSION); };
+    SGModRow *language = pageRow(@"App language", @"globe", SGColorRGB(0x5E5CE6), ^UIViewController *{ return SGLanguagePage(); });
+    language.value = ^NSString *{ return SGLanguageSummary(); };
     [sections addObjectsFromArray:@[
         SGSection(nil, @[
             pageRow(@"Lock screen", @"lock.iphone", SGColorRGB(0x32ADE6), ^UIViewController *{ return SGLockScreenWidgetPage(); }),
@@ -121,9 +141,27 @@ static UIViewController *modSettingsPage(void) {
             pageRow(@"Labs", @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),
             pageRow(@"All flags", @"flag.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGAllFlagsPage(); }),
         ]),
-        SGSection(nil, @[mod]),
+        SGSection(nil, @[language, mod]),
     ]];
-    SGModPage *page = [[SGModPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];
+    // These pages own their own data model, rather than SGModPage rows. Index their named controls
+    // without instantiating the editors, loading data or enumerating Spotify's full flag table.
+    for (SGModSection *section in sections) for (SGModRow *row in section.rows) {
+        if ([row.title isEqualToString:@"Audio effects"]) {
+            row.searchChildren = NO;
+            row.searchAliases = SGDSPSettingsSearchTerms();
+        } else if ([row.title isEqualToString:@"Tab bar"]) {
+            row.searchChildren = NO;
+            row.searchAliases = SGRedesignedUIStored()
+                ? SGRNavbarSearchTerms()
+                : @[@"Custom navbar", @"Add a tab", @"Split tabs", @"Use Spotify's order"];
+        } else if ([row.title isEqualToString:@"All flags"]) {
+            row.searchChildren = NO;
+            row.searchAliases = @[@"Flag overrides", @"Remote config"];
+        } else if ([row.title isEqualToString:@"Player"] && SGRedesignedUIStored()) {
+            row.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Still", @"Colors"];
+        }
+    }
+    SGModPage *page = [[SGModSearchPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];
     page.tiles = YES;
     return page;
 }
@@ -146,7 +184,7 @@ static UIViewController *modSettingsPage(void) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _icon = SGSymbolView(@"slider.horizontal.3", 20, UIImageSymbolWeightRegular, 24);
     _title = [UILabel new];
-    _title.text = @"Mod Settings";
+    _title.text = SGL(@"Mod Settings");
     _title.textColor = UIColor.whiteColor;
     _chevron = SGSymbolView(@"chevron.right", 11, UIImageSymbolWeightSemibold, 12);
     for (UIView *v in @[_icon, _title, _chevron]) [self addSubview:v];
