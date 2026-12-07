@@ -159,6 +159,8 @@ UIMenu *SGRLyricsSizesMenu(void) {
         SGRLyricsSizeMenu(SGRLyricsPlacePlayer, @"In the Player"),
         SGRLyricsSizeMenu(SGRLyricsPlaceFullScreen, @"Full Screen"),
     ]];
+}
+
 // Shared/Lyrics/Lyrics.h's: the lyrics page's look and texts, for the lock screen's large cover.
 NSDictionary *SGLyricsLookPlist(void) {
     SGRLyricsLook look = SGRLyricsLookNow();
