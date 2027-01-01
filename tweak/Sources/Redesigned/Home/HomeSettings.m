@@ -59,18 +59,6 @@ UIViewController *SGRHomeSettingsPage(void) {
                         ^(double value) { [NSUserDefaults.standardUserDefaults setDouble:value forKey:SGRKeyHomeHeaderGap]; },
                         ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f pt", value]; }),
         ]),
-        SGSection(@"On Home", @[
-            playing,
-            SGShownRow(@"Shortcuts", nil, SGRKeyHomeHideShortcuts),
-            SGShownRow(@"DJ", nil, SGRKeyHomeHideDJ),
-            SGOptionRow(@"Title stays on scroll", @"The title, the avatar and the pill stay at the top as Home scrolls under them", SGRKeyHomeKeepTitle),
-            SGOptionRow(@"Song suggestions", @"Spotify's carousel of songs to try, when Home offers one", SGRKeyHomeSongSuggestions),
-            SGOptionRow(@"Video and playlist previews", @"The cards that play as Home scrolls", SGRKeyHomePreviews),
-            // The Search camera is configured here, immediately above Shelves,
-            // rather than occupying its own page or a root-level settings row.
-            SGRSearchCodesRow(),
-            SGRSearchResultColorRow(),
-        ]),
         SGNotedSection(@"Shelves", rows, @"The shelves Home has shown in the last 30 days. A shelf is known by its heading, so one "
                                          @"Spotify names differently in another language is listed again."),
     ] footer:nil];
