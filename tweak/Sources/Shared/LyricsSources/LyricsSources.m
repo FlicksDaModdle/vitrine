@@ -1127,7 +1127,7 @@ static void askCleaned(SGLyricsProvider *provider, SGLyricsQuery *query, void (^
         again.artist = query.artist;
         again.album = query.album;
         again.seconds = query.seconds;
-        SGLog(@"lyrics: %@ found nothing for \"%@\", asking again as \"%@\"", provider.key, query.title, clean);
+        SGLog(@"lyrics: %@ found nothing for %@, asking again with the title cleaned", provider.key, SGLyricsLogName(query));
         provider.ask(again, done);
     });
 }

@@ -135,7 +135,7 @@ SGLyricsAsk SGJioSaavnAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult 
         id lyricsID = field(best, @"lyrics_id");
         NSString *ask = [lyricsID isKindOfClass:NSString.class] && [lyricsID length] ? lyricsID : songID;
         if (!ask) {
-            SGLog(@"jiosaavn: no song with lyrics for %@ by %@", query.title, query.artist);
+            SGLog(@"jiosaavn: no song with lyrics for %@", SGLyricsLogName(query));
             done(nil);
             return;
         }
@@ -143,7 +143,7 @@ SGLyricsAsk SGJioSaavnAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult 
         [lyrics addEntriesFromDictionary:@{@"__call": @"lyrics.getLyrics", @"lyrics_id": ask}];
         SGLyricsGetJSON(SGLyricsURL(kAPI, lyrics), nil, ^(id answer) {
             SGLyricsResult *result = resultFrom(answer);
-            SGLog(@"jiosaavn: %@ by %@ (%@) gave %@", query.title, query.artist, ask,
+            SGLog(@"jiosaavn: %@ (%@) gave %@", SGLyricsLogName(query), ask,
                   result ? [NSString stringWithFormat:@"%lu untimed lines", (unsigned long)result.texts.count] : @"nothing");
             done(result);
         });

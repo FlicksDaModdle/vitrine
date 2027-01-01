@@ -49,7 +49,7 @@ static void fetchPlaylist(NSString *playlistID, void (^done)(NSArray<NSString *>
             NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
             NSArray<NSString *> *uris = status == 200 && data ? trackURIsIn(data) : @[];
             SGLog(@"true shuffle: playlist %@ answered %ld, %lu bytes, %lu tracks%@", playlistID, (long)status,
-                  (unsigned long)data.length, (unsigned long)uris.count, error ? [@", " stringByAppendingString:error.localizedDescription] : @"");
+                  (unsigned long)data.length, (unsigned long)uris.count, error ? [@", " stringByAppendingString:SGErrorCode(error)] : @"");
             dispatch_async(dispatch_get_main_queue(), ^{ done(uris); });
         }] resume];
     });
@@ -69,7 +69,7 @@ static void fetchPages(NSString *url, NSMutableArray<NSString *> *into, NSString
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         id root = status == 200 && data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (![root isKindOfClass:NSDictionary.class]) {
-            SGLog(@"true shuffle: %@ answered %ld%@", url, (long)status, error ? [@", " stringByAppendingString:error.localizedDescription] : @"");
+            SGLog(@"true shuffle: %@ answered %ld%@", url, (long)status, error ? [@", " stringByAppendingString:SGErrorCode(error)] : @"");
             dispatch_async(dispatch_get_main_queue(), ^{ done(into); });
             return;
         }

@@ -734,7 +734,7 @@ static NSArray<UIMenuElement *> *playerItems(UIView *more) {
         [items addObject:[UIAction actionWithTitle:SGL(@"Lyrics Size…") image:symbol(@"textformat.size") identifier:nil
                                            handler:^(__unused UIAction *action) { SGRShowLyricsSizePanel(weakMore, 0); }]];
         if (SGRKaraokeCanTranslateNow()) {
-            [items addObject:[UIAction actionWithTitle:SGL(@"Translate Lyrics") image:symbol(@"translate") identifier:nil
+            [items addObject:[UIAction actionWithTitle:SGL(@"Translate Lyrics") image:symbol(@"character.bubble") identifier:nil
                                                handler:^(__unused UIAction *action) { SGRKaraokeTranslateNow(); }]];
         }
     }
