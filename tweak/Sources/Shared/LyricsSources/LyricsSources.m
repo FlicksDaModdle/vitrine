@@ -1114,7 +1114,7 @@ static BOOL answeredSomething(SGLyricsResult *result) {
 
 // A source asked, and once more under the song's own title when it searches by name and found nothing under
 // Spotify's film-song one (SGLyricsCleanTitle).
-static void askSource(SGLyricsProvider *provider, SGLyricsQuery *query, void (^done)(SGLyricsResult *)) {
+static void askCleaned(SGLyricsProvider *provider, SGLyricsQuery *query, void (^done)(SGLyricsResult *)) {
     provider.ask(query, ^(SGLyricsResult *fresh) {
         NSString *clean = provider.needsName && !answeredSomething(fresh) ? SGLyricsCleanTitle(query.title) : nil;
         if (!clean) {
@@ -1418,7 +1418,7 @@ static void sendAsk(SGLyricsWalk *walk, SGLyricsWalkAsk *ask) {
     };
     // A pick's answer ends the walk, so what it has so far does not count.
     if (![key isEqualToString:walk.picked]) query.soFar = soFar;
-    askSource(provider, query, ^(SGLyricsResult *fresh) {
+    askCleaned(provider, query, ^(SGLyricsResult *fresh) {
         BOOL failed = SGLyricsFailures(key) != failures, refused = SGLyricsRefusals(key) != refusals;
         if (fresh.karaokeLines.count && !fresh.provider) fresh.provider = provider.name;
         SGLyricsPrepareWords(query.trackID, fresh, ^{ take(fresh, failed, refused); });
