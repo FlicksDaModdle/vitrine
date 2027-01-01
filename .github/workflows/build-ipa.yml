@@ -191,7 +191,7 @@ jobs:
           set -o pipefail
           make release PIXIE="$PIXIE" CLOVER="$CLOVER" SHADERS="$SHADERS" EEVEE_ICONS="$EEVEE_ICONS" SAFARI_LINKS="$SAFARI_LINKS" 2>&1 | tee build.log || {
             # The compiler's errors as annotations, so they show on the run's page without opening the log.
-            grep -E "error:" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E -A2 "error:|Undefined symbol|duplicate symbol|referenced from" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }
 

@@ -20,7 +20,7 @@
 #import "PlayerState.h"
 
 static NSString *const kPlaylist = @"https://spclient.wg.spotify.com/playlist/v2/playlist/";
-static const NSTimeInterval kCheckAfter = 3;
+static const NSTimeInterval kCheckAfter = 3;   // how long a second play is given to settle before shuffle is watched again
 
 // Every track URI in the playlist's protobuf, in its order: the items' URIs are plain strings in it.
 static NSArray<NSString *> *trackURIsIn(NSData *data) {
@@ -193,46 +193,67 @@ static NSInteger positionMs(SPTPlayerState *state) {
 // A context dealt this recently is not dealt again: Spotify can report its shuffle on again after the play that turned
 // it off, and each deal started the song over, so it played and stopped and played again.
 static const NSTimeInterval kDealAgainAfter = 120;
+// A play started this little way in is a new one (shuffle play on a playlist): it is dealt whole, its first song
+// random too, instead of keeping the song Spotify started on.
+static const NSInteger kFreshMs = 4000;
+// Set once Spotify has loaded a playlist again from its URI instead of taking the page it was given, and played it
+// from its first song: from then on, for this launch, the order is played as a context of the tracks alone.
+static BOOL sg_pageIgnored;
 
-- (BOOL)play:(NSString *)contextURI order:(NSArray<NSString *> *)order withURI:(BOOL)withURI {
+- (BOOL)play:(NSString *)contextURI order:(NSArray<NSString *> *)order withURI:(BOOL)withURI fresh:(BOOL)fresh seek:(NSInteger)seekMs {
     id player = SGKaraokePlayer();
     SPTPlayerState *state = SGPlayerState();
     // The song moved on while the tracks were read: dealing now would take the player back to the one before.
     NSString *playing = SGURIString(state.track.URI);
-    if (!playing || ![playing isEqualToString:order.firstObject]) {
+    if (!fresh && (!playing || ![playing isEqualToString:order.firstObject])) {
         SGLog(@"true shuffle: the song moved on to %@ while %@ was read; not dealt", playing ?: @"nothing", contextURI);
         return NO;
     }
-    id context = makeContext(contextURI, order, withURI), options = state ? makeOptions(state, positionMs(state)) : nil;
+    if (seekMs < 0) seekMs = fresh ? 0 : positionMs(state);
+    id context = makeContext(contextURI, order, withURI), options = state ? makeOptions(state, seekMs) : nil;
     SEL play = NSSelectorFromString(@"playContext:options:");
     if (!player || !context || !options || ![player respondsToSelector:play]) {
         SGLog(@"true shuffle: could not build the play (player %d, context %d, options %d)", player != nil, context != nil, options != nil);
         return NO;
     }
     ((id (*)(id, SEL, id, id))objc_msgSend)(player, play, context, options);
-    SGLog(@"true shuffle: %@ dealt %lu tracks%@, next %@", contextURI, (unsigned long)order.count,
-          withURI ? @"" : @" as a context of tracks", order.count > 1 ? order[1] : @"none");
+    SGLog(@"true shuffle: %@ dealt %lu tracks%@%@, next %@", contextURI, (unsigned long)order.count,
+          withURI ? @"" : @" as a context of tracks", fresh ? @" from a random first song" : @"", order.count > 1 ? order[1] : @"none");
     return YES;
 }
 
-// Whether Spotify plays the order: the track it says comes next is the one dealt second.
-- (void)check:(NSString *)contextURI order:(NSArray<NSString *> *)order withURI:(BOOL)withURI {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kCheckAfter * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+// Whether Spotify plays the order: the song playing is the one dealt first, and the one it says comes next is among
+// the next dealt. When it is not (Spotify loaded the playlist again from its URI and started it at its first song,
+// with shuffle off), the order is played once more as a context of the tracks alone, which Spotify cannot reload.
+- (void)check:(NSString *)contextURI order:(NSArray<NSString *> *)order withURI:(BOOL)withURI seek:(NSInteger)seekMs {
+    NSDate *asked = NSDate.date;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         SPTPlayerState *state = SGPlayerState();
+        NSString *playing = SGURIString(state.track.URI);
         NSString *next = nil;
         for (id item in state.future) {
             if ([item respondsToSelector:@selector(URI)]) { next = SGURIString([item URI]); break; }
         }
         NSUInteger at = next ? [order indexOfObject:next] : NSNotFound;
-        BOOL followed = at != NSNotFound && at <= 2;
-        SGLog(@"true shuffle: next is %@ (%@)", next ?: @"nothing", followed ? @"the dealt order" : @"not the dealt order");
-        // Not played a second time as a context of tracks: that restarted the song once more, and the clash of the two
-        // plays was heard as the song stopping. Spotify's own order stays then.
-        self->_busy = NO;
+        BOOL onFirst = [playing isEqualToString:order.firstObject];
+        BOOL followed = onFirst && (order.count < 2 || (at != NSNotFound && at <= 2));
+        SGLog(@"true shuffle: playing %@, next %@ (%@)", playing ?: @"nothing", next ?: @"nothing",
+              followed ? @"the dealt order" : @"not the dealt order");
+        if (followed || !withURI || !SGEnabled(SGKeyTrueShuffle)) {
+            self->_busy = NO;
+            return;
+        }
+        sg_pageIgnored = YES;
+        NSInteger elapsed = state.isPaused ? 0 : (NSInteger)(-asked.timeIntervalSinceNow * 1000);
+        NSInteger from = onFirst ? positionMs(state) : seekMs + elapsed;
+        if (![self play:contextURI order:order withURI:NO fresh:YES seek:from]) self->_busy = NO;
+        else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kCheckAfter * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            self->_busy = NO;
+        });
     });
 }
 
-- (void)dealFor:(NSString *)contextURI track:(NSString *)track {
+- (void)dealFor:(NSString *)contextURI track:(NSString *)track fresh:(BOOL)fresh {
     if ([contextURI isEqualToString:_dealtContext] && _dealtAt && -_dealtAt.timeIntervalSinceNow < kDealAgainAfter) {
         SGLog(@"true shuffle: %@ was dealt %.0fs ago; not again", contextURI, -_dealtAt.timeIntervalSinceNow);
         return;
@@ -246,9 +267,16 @@ static const NSTimeInterval kDealAgainAfter = 120;
             self->_busy = NO;
             return;
         }
-        NSArray<NSString *> *order = dealt(uris, track);
-        if ([self play:contextURI order:order withURI:YES]) [self check:contextURI order:order withURI:YES];
-        else self->_busy = NO;
+        // A fresh play still this near its start is dealt whole; one further in keeps its song first.
+        BOOL stillFresh = fresh && positionMs(SGPlayerState()) < kFreshMs;
+        NSArray<NSString *> *order = dealt(uris, stillFresh ? nil : track);
+        BOOL withURI = !sg_pageIgnored;
+        NSInteger seek = stillFresh ? 0 : positionMs(SGPlayerState());
+        if ([self play:contextURI order:order withURI:withURI fresh:stillFresh seek:seek]) {
+            [self check:contextURI order:order withURI:withURI seek:seek];
+        } else {
+            self->_busy = NO;
+        }
     });
     if (!known) _busy = NO;
 }
@@ -257,7 +285,8 @@ static const NSTimeInterval kDealAgainAfter = 120;
     if (!state) return;
     BOOL shuffling = state.options.shufflingContext;
     NSString *context = SGURIString(state.contextURI);
-    BOOL turnedOn = shuffling && (!_wasShuffling || ![context isEqualToString:_lastContext]);
+    BOOL newContext = ![context isEqualToString:_lastContext];
+    BOOL turnedOn = shuffling && (!_wasShuffling || newContext);
     _wasShuffling = shuffling;
     _lastContext = context;
     if (!turnedOn || _busy || !SGEnabled(SGKeyTrueShuffle)) return;
@@ -267,7 +296,9 @@ static const NSTimeInterval kDealAgainAfter = 120;
         SGLog(@"true shuffle: %@ is not a playlist, an album or Liked Songs; Spotify's shuffle stays", context ?: @"no context");
         return;
     }
-    [self dealFor:context track:SGURIString(state.track.URI)];
+    // Shuffle play on a playlist, not the shuffle button during a song.
+    BOOL fresh = newContext && positionMs(state) < kFreshMs;
+    [self dealFor:context track:SGURIString(state.track.URI) fresh:fresh];
 }
 
 @end
