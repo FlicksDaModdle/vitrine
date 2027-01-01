@@ -264,29 +264,29 @@ static NSString *trimmed(UITextField *f) {
 
 static void askListenBrainz(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"ListenBrainz"
-        message:@"Paste your user token from listenbrainz.org › Settings. It stays on this iPhone." preferredStyle:UIAlertControllerStyleAlert];
+        message:SGL(@"Paste your user token from listenbrainz.org › Settings. It stays on this iPhone.") preferredStyle:UIAlertControllerStyleAlert];
     UITextField *token = field(alert, @"User token", YES);
-    [alert addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         if (trimmed(token).length) storeSecret(@"listenbrainz.token", trimmed(token));
     }]];
     if (secret(@"listenbrainz.token").length) {
-        [alert addAction:[UIAlertAction actionWithTitle:@"Remove" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Remove") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
             storeSecret(@"listenbrainz.token", nil);
         }]];
     }
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
 static void askLastFM(void) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Last.fm"
-        message:@"Your own API key and secret from last.fm/api/account/create, then your Last.fm sign-in. Only the session Last.fm gives back is kept, not your password."
+        message:SGL(@"Your own API key and secret from last.fm/api/account/create, then your Last.fm sign-in. Only the session Last.fm gives back is kept, not your password.")
         preferredStyle:UIAlertControllerStyleAlert];
     UITextField *key = field(alert, @"API key", NO), *apiSecret = field(alert, @"Shared secret", YES);
     UITextField *user = field(alert, @"Username", NO), *password = field(alert, @"Password", YES);
     key.text = secret(@"lastfm.key");
     apiSecret.text = secret(@"lastfm.secret");
-    [alert addAction:[UIAlertAction actionWithTitle:@"Sign In" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Sign In") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
         NSString *k = trimmed(key), *s = trimmed(apiSecret), *u = trimmed(user), *p = password.text ?: @"";
         if (!k.length || !s.length || !u.length || !p.length) {
             tell(@"Last.fm", @"All four are needed to sign in.");
@@ -308,11 +308,11 @@ static void askLastFM(void) {
         });
     }]];
     if (lastFMOn()) {
-        [alert addAction:[UIAlertAction actionWithTitle:@"Sign Out" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Sign Out") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
             for (NSString *name in @[@"lastfm.session", @"lastfm.user"]) storeSecret(name, nil);
         }]];
     }
-    [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 

@@ -40,7 +40,7 @@ static void readLabelsWanted(void) {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.backgroundColor = UIColor.clearColor;
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Show lyrics";
+    self.accessibilityLabel = SGL(@"Show lyrics");
     self.accessibilityTraits = UIAccessibilityTraitButton;
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)];
     tap.delegate = self;

@@ -179,7 +179,7 @@ static UIImage *cardImage(NSArray<NSArray<NSString *> *> *pairs, NSString *title
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"line" forIndexPath:indexPath];
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     if ([self isOptions:indexPath.section]) {
-        content.text = @"Show Pronunciation";
+        content.text = SGL(@"Show Pronunciation");
         UISwitch *toggle = [UISwitch new];
         toggle.on = _withSpoken;
         [toggle addTarget:self action:@selector(spokenToggled:) forControlEvents:UIControlEventValueChanged];

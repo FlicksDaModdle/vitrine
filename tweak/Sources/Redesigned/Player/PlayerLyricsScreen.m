@@ -114,7 +114,7 @@ static NSString *timeText(double seconds) {
     UIImage *thumb = [UIImage systemImageNamed:@"circle.fill" withConfiguration:
         [UIImageSymbolConfiguration configurationWithPointSize:10 weight:UIImageSymbolWeightBold]];
     [_progress setThumbImage:[thumb imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal] forState:UIControlStateNormal];
-    _progress.accessibilityLabel = @"Track position";
+    _progress.accessibilityLabel = SGL(@"Track position");
     [_progress addTarget:self action:@selector(scrubBegan) forControlEvents:UIControlEventTouchDown];
     [_progress addTarget:self action:@selector(scrubMoved) forControlEvents:UIControlEventValueChanged];
     [_progress addTarget:self action:@selector(scrubEnded) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
@@ -143,7 +143,9 @@ static NSString *timeText(double seconds) {
     [super viewWillAppear:animated];
     [_clock invalidate];
     __weak SGRLyricsScreenController *weakSelf = self;
+    // repeats: Spotify posts nothing as the position moves, and the lit line follows it; ends in viewWillDisappear
     _clock = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) { [weakSelf tick]; }];
+    _clock.tolerance = 0.025;
     [self tick];
 }
 
@@ -215,7 +217,7 @@ static NSString *timeText(double seconds) {
     _artist.text = state.track.artistName;
     [_play setImage:[UIImage systemImageNamed:state.isPaused ? @"play.fill" : @"pause.fill" withConfiguration:
         [UIImageSymbolConfiguration configurationWithPointSize:28 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
-    _play.accessibilityLabel = state.isPaused ? @"Play" : @"Pause";
+    _play.accessibilityLabel = state.isPaused ? SGL(@"Play") : SGL(@"Pause");
     _share.hidden = !SGLyricCardAvailable();
     _field.motionHeld = state.isPaused;
     [self tick];

@@ -3,67 +3,97 @@ name: Build IPA from your own Spotify IPA
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: "Runner to build on (macos-latest; macos-15-intel when Apple silicon runners are busy)"
-        default: macos-latest
-        type: string
       ipa_url:
         description: "Direct link to a decrypted Spotify IPA"
         required: true
         type: string
-      upload_method:
-        description: "Where to put the result"
-        default: artifacts
-        type: choice
-        options: [artifacts, filebin, both]
+      runner:
+        description: "Runner to build on (macos-26-intel; macos-latest when Intel runners are busy)"
+        default: macos-26-intel
+        type: string
+      pixie:
+        description: "Build in Pixie, the download manager (see docs/pixie.md)"
+        default: false
+        type: boolean
+      clover:
+        description: "Build in Clover, shader effects for the player and lyrics (see docs/clover.md)"
+        default: false
+        type: boolean
+      shader_pack_url:
+        description: "With Clover: direct link to a shader pack of yours (ZIP) to build in (optional)"
+        required: false
+        type: string
+      eevee_icons:
+        description: "Add EeveeSpotify's app icons (see docs/eevee-icons.md)"
+        default: false
+        type: boolean
       safari_extension:
-        description: "Add the Open in Spotify Safari extension (BillyCurtis/OpenSpotifySafariExtension)"
+        description: "Add the Open in Spotify Safari extension (opens links in this build through vitrine://)"
         default: true
         type: boolean
       old_icon:
         description: "Use the glass app icon of Spotify 9.1.78 (assets/old-icon.tar.enc, needs the OLD_ICON_KEY secret)"
         default: true
         type: boolean
-      icon_ipa_url:
-        description: "Optional: a direct link to another Spotify IPA whose app icon to use instead"
-        required: false
-        type: string
       bundle_id:
         description: "Bundle ID to set, matching the App ID of the certificate that signs it (empty keeps com.spotify.client)"
         default: "app.asparagus7684.aurora3945"
         required: false
         type: string
+      upload_method:
+        description: "Where to put the result"
+        default: artifacts
+        type: choice
+        options: [artifacts, filebin, both]
+
+permissions:
+  contents: read
 
 env:
   THEOS: ${{ github.workspace }}/theos
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     steps:
       - uses: actions/checkout@v5
 
-      - uses: levibostian/action-hide-sensitive-inputs@v1
+      - uses: levibostian/action-hide-sensitive-inputs@39cfbde19b3251728d2357dd0648172d1202c1ee # v1
 
-      - uses: maxim-lobanov/setup-xcode@v1
+      - name: A shader pack needs Clover
+        if: inputs.shader_pack_url != '' && !inputs.clover
+        run: |
+          echo "::error::You gave a link to a shader pack, but Build in Clover is not ticked. Tick it, or leave the link out."
+          exit 1
+
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: latest-stable
 
+      # Pinned with release.yml's and checks.yml's, and bumped in all three on purpose.
       - uses: actions/checkout@v5
         with:
           repository: theos/theos
+          ref: cdc3404953920f96877a4701ed083f64616d7d4c
           path: theos
           submodules: recursive
 
       - name: Install tools
         run: |
-          brew install make dpkg ldid
-          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git
+          brew install make
+          python3 -m pip install --break-system-packages git+https://github.com/asdfzxcvbn/pyzule-rw.git@740d3716dcd98c20c000f12cdb88f1f0b2a533a4
+          # cyan brings an ldid for each kind of Mac. Homebrew's is compiled on an Intel one, OpenSSL with it, for half an hour.
+          ln -s "$(python3 -c 'import cyan; print(cyan.__path__[0])')/tools/Darwin/$(uname -m)/ldid" /usr/local/bin/ldid
+          command -v ldid
+          command -v lzma
 
+      # Inputs reach the shell through the environment, never pasted into the script, so a link cannot run code.
       - name: Download IPA
+        env:
+          IPA_URL: ${{ inputs.ipa_url }}
         run: |
           mkdir -p ipa
-          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors --connect-timeout 30 "${{ inputs.ipa_url }}" -o ipa/spotify.ipa
+          curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors --connect-timeout 30 "$IPA_URL" -o ipa/spotify.ipa
           case "$(file --mime-type -b ipa/spotify.ipa)" in application/zip|application/x-ios-app) ;; *) echo "::error::Not an IPA"; exit 1 ;; esac
 
       # The app icon of another Spotify IPA (Old icon): its renditions moved into this one's Assets.car by
@@ -71,17 +101,13 @@ jobs:
       # other IPA is used. When the move fails the build goes on with Spotify's own icon.
       # The 9.1.78 icon's files are kept encrypted in the repo, since it is public: the key is a secret of the repo's.
       - name: Use the other IPA's app icon
-        if: inputs.icon_ipa_url != '' || inputs.old_icon
+        if: inputs.old_icon
         env:
           OLD_ICON_KEY: ${{ secrets.OLD_ICON_KEY }}
         run: |
           set -o pipefail
           mkdir -p icon/old/Payload/Old.app icon/new
-          if [ -n "${{ inputs.icon_ipa_url }}" ]; then
-            rm -rf icon/old && mkdir -p icon/old
-            curl -fsSL "${{ inputs.icon_ipa_url }}" -o icon/old.ipa
-            unzip -q icon/old.ipa 'Payload/*.app/Assets.car' 'Payload/*.app/AppIcon*' -d icon/old
-          elif [ -n "$OLD_ICON_KEY" ]; then
+          if [ -n "$OLD_ICON_KEY" ]; then
             openssl enc -d -aes-256-cbc -pbkdf2 -in assets/old-icon.tar.enc -pass env:OLD_ICON_KEY | tar -x -C icon/old/Payload/Old.app
           else
             echo "::warning title=Old icon::The OLD_ICON_KEY secret is not set, so Spotify's own icon stays"
@@ -134,16 +160,36 @@ jobs:
           PY
           echo "EXTRA_FILES=$PWD/$APPEX" >> "$GITHUB_ENV"
 
-      # scripts/pipeline.sh hands BUNDLE_ID to cyan -b, which renames the app and every extension in
-      # PlugIns/ (com.spotify.client.* -> <bundle id>.*), the Safari extension included.
-      - name: make release
+      # scripts/pipeline.sh checks the pack before it builds. 512 MB is the most a pack can be (docs/clover.md).
+      - name: Download shader pack
+        if: inputs.shader_pack_url != ''
         env:
+          SHADER_PACK_URL: ${{ inputs.shader_pack_url }}
+        run: |
+          curl -fsSL --max-filesize 536870912 "$SHADER_PACK_URL" -o "$RUNNER_TEMP/shaders.zip" \
+            || { echo "::error::The shader pack could not be downloaded, or it is larger than 512 MB"; exit 1; }
+          [ "$(file --mime-type -b "$RUNNER_TEMP/shaders.zip")" = application/zip ] \
+            || { echo "::error::The shader pack link does not lead to a ZIP. It has to be a direct link to the file."; exit 1; }
+
+      # The runner comes with Rust, without its iOS target.
+      - name: Add Rust's iOS target
+        if: inputs.clover
+        run: rustup target add aarch64-apple-ios
+
+      - env:
+          PIXIE: ${{ inputs.pixie && '1' || '0' }}
+          CLOVER: ${{ inputs.clover && '1' || '0' }}
+          SHADERS: ${{ inputs.shader_pack_url != '' && format('{0}/shaders.zip', runner.temp) || '' }}
+          EEVEE_ICONS: ${{ inputs.eevee_icons && '1' || '0' }}
+          # The fork's own Safari extension (the step above) stands in for upstream's Safari links.
+          SAFARI_LINKS: '0'
+          # scripts/pipeline.sh hands BUNDLE_ID to cyan -b, which renames the app and every extension in PlugIns/.
           BUNDLE_ID: ${{ inputs.bundle_id }}
           # On past a file that fails, so one run shows every file's errors.
           MAKEFLAGS: -k
         run: |
           set -o pipefail
-          make release 2>&1 | tee build.log || {
+          make release PIXIE="$PIXIE" CLOVER="$CLOVER" SHADERS="$SHADERS" EEVEE_ICONS="$EEVEE_ICONS" SAFARI_LINKS="$SAFARI_LINKS" 2>&1 | tee build.log || {
             # The compiler's errors as annotations, so they show on the run's page without opening the log.
             grep -E "error:" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
             exit 1

@@ -53,7 +53,7 @@ static NSString *placeName(SGRLyricsPlace place) {
     _slider.accessibilityLabel = [placeName(place) stringByAppendingString:@" lyrics size"];
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     _reset = [UIButton buttonWithType:UIButtonTypeSystem];
-    [_reset setTitle:@"Default" forState:UIControlStateNormal];
+    [_reset setTitle:SGL(@"Default") forState:UIControlStateNormal];
     _reset.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
     [_reset addTarget:self action:@selector(reset) forControlEvents:UIControlEventTouchUpInside];
     for (UIView *view in @[_name, _value, _slider, _reset]) [self addSubview:view];
@@ -65,7 +65,7 @@ static NSString *placeName(SGRLyricsPlace place) {
     CGFloat chosen = SGRLyricsSizeFor(_place);
     CGFloat size = chosen > 0 ? chosen : defaultSize(_place);
     _slider.value = size;
-    _value.text = chosen > 0 ? [NSString stringWithFormat:@"%.0f pt", size] : [NSString stringWithFormat:@"Default · %.0f pt", size];
+    _value.text = chosen > 0 ? [NSString stringWithFormat:@"%.0f pt", size] : [NSString stringWithFormat:SGL(@"Default · %.0f pt"), size];
     _reset.enabled = chosen > 0;
 }
 

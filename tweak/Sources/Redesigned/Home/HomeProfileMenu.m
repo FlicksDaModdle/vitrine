@@ -218,12 +218,12 @@ NSArray<UIMenuElement *> *SGRHomeProfileMenuElements(UIView *face) {
         row(@"Taste Profile", @"heart.circle", @"SideDrawer.TasteProfile"),
         row(@"Your Updates", @"megaphone", @"SideDrawer.YourUpdates"),
     ]];
-    UIAction *mod = [UIAction actionWithTitle:@"Mod Settings" image:[UIImage systemImageNamed:@"slider.horizontal.3"] identifier:nil
+    UIAction *mod = [UIAction actionWithTitle:SGL(@"Vitrine settings") image:[UIImage systemImageNamed:@"slider.horizontal.3"] identifier:nil
                                       handler:^(UIAction *action) { SGOpenModSettings(avatar); }];
     UIMenu *settings = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
         row(@"Settings and privacy", @"gearshape", @"SideDrawer.Settings"), mod,
     ]];
-    UIAction *all = [UIAction actionWithTitle:@"Show all" image:[UIImage systemImageNamed:@"sidebar.left"] identifier:nil
+    UIAction *all = [UIAction actionWithTitle:SGL(@"Show all") image:[UIImage systemImageNamed:@"sidebar.left"] identifier:nil
                                       handler:^(UIAction *action) { if (avatar) SGRActivate(avatar); }];
     UIMenu *more = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
         row(@"Add account", @"person.badge.plus", @"AccountSwitching.AddAccountRow"), all,
@@ -263,7 +263,18 @@ NSArray<UIMenuElement *> *SGRHomeProfileMenuElements(UIView *face) {
 static char kPillGlassKey, kPillShapeKey, kPillButtonKey;
 static const CGFloat kPillPad = 6, kPillAvatar = 34;
 
+static void profileMenuOn(UIView *face, BOOL ownGlass);
+
 void SGRProfilePillAround(UIView *face) {
+    profileMenuOn(face, YES);
+}
+
+// The menu alone, for an avatar whose glass is its header's group pill's (Library and Search, #702).
+void SGRProfileMenuOver(UIView *face) {
+    profileMenuOn(face, NO);
+}
+
+static void profileMenuOn(UIView *face, BOOL ownGlass) {
     UIView *host = face.superview;
     if (!host || !face.window || CGRectIsEmpty(face.bounds)) return;
     UIView *glass = objc_getAssociatedObject(host, &kPillGlassKey);
@@ -280,7 +291,7 @@ void SGRProfilePillAround(UIView *face) {
     }
     if (!button) {
         button = [SGRAvatarMenuButton buttonWithType:UIButtonTypeCustom];
-        button.accessibilityLabel = @"Profile";
+        button.accessibilityLabel = SGL(@"Profile");
         button.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
         __weak UIView *weakFace = face;
         button.menu = [UIMenu menuWithChildren:@[[UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
@@ -289,7 +300,7 @@ void SGRProfilePillAround(UIView *face) {
         button.showsMenuAsPrimaryAction = YES;
         objc_setAssociatedObject(host, &kPillButtonKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    glass.hidden = NO;
+    glass.hidden = !ownGlass;
     button.hidden = NO;
     // face.frame carries the move a page gives the avatar by transform (Library), so the pill follows it.
     CGRect avatar = face.frame;
