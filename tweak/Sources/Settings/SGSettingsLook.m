@@ -3,7 +3,6 @@
 #import <objc/runtime.h>
 
 BOOL SGPagesNativeLook;
-const CGFloat SGCardRadius = 26;
 static char kCardsKey;
 
 UIColor *SGCellBackground(void) {

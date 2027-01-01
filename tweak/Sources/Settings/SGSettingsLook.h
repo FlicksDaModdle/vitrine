@@ -12,4 +12,4 @@ void SGCardSections(UIScrollView *list, NSArray<NSValue *> *rects, CGFloat radiu
 // A table's sections as the rects their rows take, inset as its cells are.
 NSArray<NSValue *> *SGTableSectionRects(UITableView *table);
 // Settings' own card corner on iOS 26.
-extern const CGFloat SGCardRadius;
+// SGCardRadius: SGPageStyle.h.
