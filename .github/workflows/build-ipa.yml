@@ -192,6 +192,8 @@ jobs:
           make release PIXIE="$PIXIE" CLOVER="$CLOVER" SHADERS="$SHADERS" EEVEE_ICONS="$EEVEE_ICONS" SAFARI_LINKS="$SAFARI_LINKS" 2>&1 | tee build.log || {
             # The compiler's errors as annotations, so they show on the run's page without opening the log.
             grep -E -A2 "error:|Undefined symbol|duplicate symbol|referenced from" build.log | sort -u | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            # What the build did last, for a step that fails without the word error.
+            tail -n 25 build.log | sed 's/\x1b\[[0-9;]*m//g' | while IFS= read -r line; do echo "::warning::$line"; done
             exit 1
           }
 
