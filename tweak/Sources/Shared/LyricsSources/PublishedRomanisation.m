@@ -134,7 +134,7 @@ static void adopt(NSString *track, NSArray<SGKaraokeLine *> *lines, NSDictionary
     }
     SGLog(@"romanized: %lu lines of %@ spelled as %@ publishes them", (unsigned long)spelt.count, track, from);
     SGKaraokeKeepLines(track, withSpelling);
-    [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsRomanisedDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsDisplayDidChangeNotification object:nil];
 }
 
 // LRCLIB first (its synced records line up by time), then JioSaavn's plain text.

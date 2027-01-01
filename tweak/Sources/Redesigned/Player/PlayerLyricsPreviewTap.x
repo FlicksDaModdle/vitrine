@@ -384,7 +384,7 @@ static void hookLayout(Class cls) {
     if (!classes.count) return;
     for (Class cls in classes) hookLayout(cls);
     %init;
-    [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsRomanisedDidChangeNotification object:nil queue:nil
+    [NSNotificationCenter.defaultCenter addObserverForName:SGLyricsDisplayDidChangeNotification object:nil queue:nil
                                                 usingBlock:^(NSNotification *note) {
         dispatch_async(dispatch_get_main_queue(), ^{
             readLabelsWanted();
