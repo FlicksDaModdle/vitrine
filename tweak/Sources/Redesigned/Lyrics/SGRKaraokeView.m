@@ -1399,7 +1399,7 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
 }
 
 - (BOOL)translateNow {
-    if (!_lines.count || !_untranslated || _translating == _lines) return NO;
+    if (!_lines.count || !_untranslated || isTranslating(_track)) return NO;
     NSString *language = SGLyricsTranslationTarget();
     __weak SGRKaraokeView *weakSelf = self;
     SGRTranslator translator = nil;
